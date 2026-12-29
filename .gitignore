@@ -8,6 +8,8 @@ __pycache__/
 # 가상환경
 .venv/
 .venv-*/
+# uv run이 만드는 잠금 파일. 고정 버전은 requirements/에 둔다
+uv.lock
 
 # 데이터: 원천(AI Hub 한국어 방언 발화) 기반 라벨링 파일과 그 파생 텍스트는 올리지 않는다
 data/
