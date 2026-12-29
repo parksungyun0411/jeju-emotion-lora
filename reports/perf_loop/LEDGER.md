@@ -10,7 +10,7 @@
 | 최고 val macro-F1 | 단일 0.5690(r2_k8_pair) · 최종 구성 0.5762. **목표 0.84에 못 미침(차이 약 0.26)** |
 | 누적 GPU 시간 | 루프 합계 12.1 h: 10-24 주 4.2 h(smoke 0.2 + R1 4.0), 11-07 주 7.9 h(R2) |
 | 비공개 데이터셋 | `seongyunpark0411/jeju-perf-private` (2026-10-28 02:52 UTC 생성, 아직 남아 있음. 루프가 끝났으므로 `yes \| kaggle datasets delete` 로 지울 대상). data_perf.tgz sha256 d1e7c2a6…26e3: train.jsonl c1c70f47…, val.jsonl 2752cf8f…, test_nolabel.jsonl 9479ba68… (라벨 없음 확인) |
-| 브랜치 | `perf-loop` (main은 건드리지 않음) |
+| 브랜치 | `perf-loop` (루프 중에는 main을 건드리지 않았고, 끝난 뒤 2026-12-29에 main에 병합) |
 | test 평가 | 1회 (2026-12-29, 끝). macro-F1 **0.5932** · 정확도 0.6291 (`reports/metrics/perf_best.json`). 더 채점하지 않는다 |
 
 상태 (2026-12-29): R2 결과 수거·집계(`r2_val.json`, `r12_val.json`), R3 선택(`r3_select.json`), 최종 test 평가 1회까지 끝났다. **목표(val 0.84)에 못 미친 채로 루프를 멈췄다.**
