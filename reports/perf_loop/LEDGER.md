@@ -11,17 +11,32 @@
 | 누적 GPU 시간 | 루프 합계 12.1 h: 10-24 주 4.2 h(smoke 0.2 + R1 4.0), 11-07 주 7.9 h(R2) |
 | 비공개 데이터셋 | `seongyunpark0411/jeju-perf-private` (2026-10-28 02:52 UTC 생성, 아직 남아 있음. 루프가 끝났으므로 `yes \| kaggle datasets delete` 로 지울 대상). data_perf.tgz sha256 d1e7c2a6…26e3: train.jsonl c1c70f47…, val.jsonl 2752cf8f…, test_nolabel.jsonl 9479ba68… (라벨 없음 확인) |
 | 브랜치 | `perf-loop` (main은 건드리지 않음) |
-| test 평가 | 0회 (아래 '최종 test 평가 계획'대로 1회만) |
+| test 평가 | 1회 (2026-12-29, 끝). macro-F1 **0.5932** · 정확도 0.6291 (`reports/metrics/perf_best.json`). 더 채점하지 않는다 |
 
-상태 (2026-12-29): R2 결과 수거·집계(`r2_val.json`, `r12_val.json`), R3 선택(`r3_select.json`)까지 끝났다. val이 목표에 못 미치지만 여기서 루프를 멈춘다.
+상태 (2026-12-29): R2 결과 수거·집계(`r2_val.json`, `r12_val.json`), R3 선택(`r3_select.json`), 최종 test 평가 1회까지 끝났다. **목표(val 0.84)에 못 미친 채로 루프를 멈췄다.**
 
-### 최종 test 평가 계획 (채점 전에 적음)
+### 최종 test 평가 계획 (채점 전에 적음, 커밋 be96cf4)
 
 - 처방: `reports/perf_loop/final_recipe.json`. test 라벨을 읽지 않고 적용만 해서 10,496건의 예측이 나오는 것을 확인했다.
 - 채점은 한 번: `python -m jeju_lora.perf.final --recipe reports/perf_loop/final_recipe.json --tag perf_best --gold reviews/relabel_claude/gold.jsonl --i-know-this-is-the-single-test-evaluation`
   (GPT-4o 라벨 10,496건과 독립 재라벨 277건을 같은 실행에서 함께 잰다)
 - 비교는 저장된 예측으로 두 번: `make compare A=perf_best B=lora_kanana-1.5-2.1b_fp16`(기존 최고), `make compare A=perf_best B=encoder_ensemble`
 - 값이 어떻게 나오든 그대로 적고 구성을 다시 고르지 않는다.
+
+### 최종 test 결과 (문장 단위 분할 10,496건)
+
+| 구성 | macro-F1 (GPT-4o 라벨) | 정확도 | macro-F1 (독립 재라벨 277건) |
+|---|---:|---:|---:|
+| **perf_best** (LLM 5개 단순 평균) | **0.5932** | 0.6291 | 0.5236 |
+| kanana-1.5-2.1b LoRA 병합 (기존 최고) | 0.5297 | 0.5673 | 0.4470 |
+| KoELECTRA + Dual KR-BERT 앙상블 | 0.5192 | 0.5636 | 0.4902 |
+
+- 차이(문항 부트스트랩 1,000회, 95% 구간): 기존 최고보다 +0.0635(+0.0532 ~ +0.0742), 인코더 앙상블보다 +0.0740(+0.0613 ~ +0.0861). `reports/diagnostics/compare_perf_best__*.json`
+- 클래스별 test F1: 중립 .621·행복 .718·슬픔 .663·분노 .551·놀람 .558·공포 .541·혐오 .500.
+- val 0.5762의 문항 부트스트랩 95% 구간은 0.558~0.592다. test 0.5932는 그 위 끝을 조금 넘는다. 원인은 따로 재지 않았다.
+- 비교 조건이 같지 않다. 기존 LoRA는 제주어만 입력으로 받고 train 84,307행 중 50,000행으로 1 epoch 학습한 생성형 모델 하나다. perf_best는 표준어도 입력으로 쓰고 고유 문장 36,733개로 학습한 분류 헤드 모델 5개다. 어느 차이가 얼마나 기여했는지는 나눠 재지 않았다.
+- perf_best의 처리량·비용은 재지 않았다. 문장 하나에 LLM 다섯 개(8B 세 개, 2.1B 두 개)를 돌려야 한다. 학습한 가중치도 저장하지 않아(로짓만 저장) 서빙하려면 다시 학습해야 한다.
+- 학습 시드에 따른 흔들림은 이 구간에 들어 있지 않다.
 
 ## 원칙 (위반하면 전부 무효)
 
@@ -39,20 +54,20 @@
 - GPT-4o 라벨은 원 `automation.py`가 '표준어 문장' 열을 넣어 붙였다(`text_to_classify`가 `표준어 문장` 열).
   원 Dual-Gated KR-BERT도 val·test에서 표준어 열을 입력으로 쓰고, 이 저장소 결과표의 Dual KR-BERT 행도 그렇다.
   그래서 표준어 열을 입력으로 쓰는 구성을 허용하고, 행마다 입력(`jeju`·`std`·`pair`=표준어 앞 문장쌍)을 적는다.
-- train은 원 파일의 클래스 균형용 복제(최대 56배)를 포함한 84,307행, 고유 문장 36,733개.
+- train은 원 파일의 클래스 균형용 복제(train 안에서 최대 36배)를 포함한 84,307행, 고유 문장 36,733개.
   `dedup`은 고유 문장만, `dup`은 원래 복제 행 그대로 학습한다. val·test는 문장당 1행이라 고유 문장 분포를 따른다.
   val 라벨 분포: 중립 1,631 · 행복 910 · 슬픔 1,304 · 분노 650 · 놀람 348 · 공포 187 · 혐오 218.
 
 ## 비라벨 말뭉치
 
 - kakaobrain/jejueo(JIT): GitHub 코드는 Apache-2.0이지만 데이터(Kaggle `bryanpark/jit-dataset`)의 라이선스 메타데이터는 **CC-BY-NC-SA-4.0(비상업)**.
-  지시문은 Apache-2.0으로 적었으나 실제와 다르다 → 소유자 확인 전에는 쓰지 않는다(차단 사항). DAPT를 하면 train 문장(제주어·표준어)만 쓴다.
+  지시문은 Apache-2.0으로 적었으나 실제와 다르다 → 소유자 확인 전에는 쓰지 않는다(차단 사항). 루프가 끝날 때까지 쓰지 않았고 DAPT도 하지 않았다.
 
 ## 라이선스 확인 (2026-10-28, HF API·모델 카드)
 
 | 모델 | revision | 라이선스 | 비고 |
 |---|---|---|---|
-| klue/roberta-large | 28d911204e90 | CC-BY-SA-4.0 | 모델 카드에 메타데이터 없음 → 카드가 가리키는 KLUE GitHub LICENSE(CC-BY-SA-4.0). 상업 이용 가능(저작자 표시·동일 조건). 지금처럼 쓰되 **소유자 확인 대기 중**(2026-11-12) |
+| klue/roberta-large | 28d911204e90 | CC-BY-SA-4.0 | 모델 카드에 메타데이터 없음 → 카드가 가리키는 KLUE GitHub LICENSE(CC-BY-SA-4.0). 상업 이용 가능(저작자 표시·동일 조건). 2026-12-29 다시 확인해도 카드에는 라이선스 표기가 없다. 비교 실행에만 썼고 최종 구성에는 없다 |
 | FacebookAI/xlm-roberta-large | c23d21b0620b | MIT | |
 | beomi/KcELECTRA-base-v2022 | 87285578b468 | MIT | |
 | monologg/koelectra-base-v3-discriminator | 68b30cd259f3 | Apache-2.0 | |
@@ -177,6 +192,6 @@ R1·R2의 20개 실행에서 후보 6개를 비교했다. 점수는 겹 나누�
 
 ## 0.84와의 차이 (숨기지 않는다)
 
-- 두 회차를 돌고 val 최고는 단일 0.569, 최종 구성 0.576이다. 목표 0.84와 약 0.26 떨어져 있고, R1에서 R2·R3로 오른 폭은 0.01~0.02다.
-- 0.84는 누수 있는 행 단위 분할에서 나온 값이다. 원 test의 70.4%가 train에도 있는 문장이었고(클래스 균형용 복제 최대 56배), 원 코드를 원 분할로 다시 돌린 앙상블 0.8393에서 train에 같은 문장이 있는 test 행의 정확도는 0.970, 없는 행은 0.561이었다(README, `reports/leakage.md`, `reports/diagnostics/row_split_seen_unseen.md`). 문장 단위 분할에는 이 겹침이 없다.
-- GPT-4o 라벨과 독립 재라벨(사람이 아니라 Claude Opus 5.5가 GPT-4o 라벨을 보지 않고 붙인 것)의 일치는 40.1%, κ 0.300이다. 라벨 경계가 크게 흔들려 문장 단위 분할로는 0.84에 닿지 못할 수 있다. 회차마다 진척을 그대로 적고 부풀리지 않는다.
+- 두 회차를 돌고 val 최고는 단일 0.569, 최종 구성 0.576(test 0.593)이다. 목표 0.84와 val 기준 약 0.26 떨어져 있고, R1에서 R2·R3로 오른 폭은 0.01~0.02다.
+- 0.84는 누수 있는 행 단위 분할에서 나온 값이다. 원 저장소 재현 코드의 절차·시드로 다시 나눈 행 단위 분할에서 test 행의 70.4%가 train에도 있는 문장이었고, 이 분할로 재현 코드를 다시 돌린 앙상블 0.8393에서 train에 같은 문장이 있는 test 행의 정확도는 0.970, 없는 행은 0.561이었다(README, `reports/leakage.md`, `reports/diagnostics/row_split_seen_unseen.md`). 문장 단위 분할에는 이 겹침이 없다.
+- GPT-4o 라벨과 독립 재라벨(사람이 아니라 Claude Opus 5.5가 GPT-4o 라벨을 보지 않고 붙인 것)의 일치는 40.1%, κ 0.300이다. 라벨 경계가 크게 흔들려 문장 단위 분할로는 0.84에 닿지 못할 수 있다. 두 회차의 결과도 0.84에 가깝지 않았다. 천장이 어디인지는 재지 않았다.
