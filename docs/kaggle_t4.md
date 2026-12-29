@@ -26,7 +26,8 @@
 ## 절차
 
 데이터(AI Hub 기반)는 저장소에 없다. 원 라벨링 파일, 문장 단위 분할(`data_sentence.tgz`), 로컬에서 학습한 Dual KR-BERT의 test 확률,
-원 코드 `jeju_kr_bert.py`를 **비공개** Kaggle 데이터셋으로 올려 커널에 붙였다. 측정이 끝나면 데이터셋을 지운다.
+원 코드 `jeju_kr_bert.py`를 **비공개** Kaggle 데이터셋으로 올려 커널에 붙였다. 이 데이터셋은 측정이 끝난 2026-10-23에 지웠다.
+성능 반복에 따로 만든 비공개 데이터셋은 아직 남아 있고 지울 예정이다([장부](../reports/perf_loop/LEDGER.md)).
 커널은 GitHub에서 고정한 커밋을 받아 돌리고, 단계마다 결과를 `/kaggle/working/out`에 복사한다.
 
 ```bash
