@@ -21,7 +21,10 @@
 | `perf_loop/r3_select.json`, `final_recipe.json` | `python -m jeju_lora.perf.select_final` | 앙상블 후보 6개의 val 비교와 고정한 최종 구성 |
 | `RESULTS.md` | `make report` | 위 파일을 모은 표와 $/100만 건 |
 
+`metrics/*.json`의 `machine_label`은 GPT-4o 라벨로, `relabel`은 **사람이 아니라 Claude Opus 5.5가** GPT-4o 라벨을 보지 않고 붙인 독립 재라벨 277건으로 잰 점수다.
+`relabel`이 null이면 재라벨로 재지 않은 실행이다. 사람 평가 점수는 없다.
+
 `RESULTS.md`는 손으로 고치지 않는다. 파일이 없는 칸은 '측정 전', `configs/report.yaml`에 `not_run` 사유가 적힌 행은
-'측정 안 함'으로 나온다. 독립 재라벨 열은 `make rescore GOLD=reviews/relabel_claude/gold.jsonl`로 다시 계산한다. 이 라벨은 사람이 아니라 Claude가 붙였다([reviews/README.md](../reviews/README.md)).
+'측정 안 함'으로 나온다. 독립 재라벨 열은 `make rescore GOLD=reviews/relabel_claude/gold.jsonl`로 다시 계산한다. 재라벨을 붙인 방법은 [reviews/README.md](../reviews/README.md)에 있다.
 
 `metrics/`·`throughput/`·`train/` 아래 `_invalid_swapped_names/`는 감정 1·2의 이름이 뒤바뀐 코드(904cdb5에서 정정)로 만든 결과다. 프롬프트·학습 정답의 감정 이름이 틀렸으므로 결과로 쓰지 않는다(손실 곡선은 참고용).

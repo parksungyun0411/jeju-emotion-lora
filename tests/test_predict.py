@@ -40,14 +40,14 @@ def test_predictions_and_scores(items, tmp_path):
     res = score(preds, gold)
     assert res["machine_label"]["accuracy"] == pytest.approx(1 - len(invalid) / len(items))
     # 사람 라벨: row 1 → 정답(행복), row 2 → 모델은 슬픔, 사람은 중립 → 오답
-    assert res["human_label"]["n"] == 2
-    assert res["human_label"]["accuracy"] == 0.5
+    assert res["relabel"]["n"] == 2
+    assert res["relabel"]["accuracy"] == 0.5
 
 
-def test_gold_missing_means_no_human_scores(items, tmp_path):
+def test_gold_missing_means_no_relabel_scores(items, tmp_path):
     assert load_gold(tmp_path / "none.jsonl") == {}
     preds = run_predictions(StubBackend(items), items[:7], "jeju", [])
-    assert score(preds, {})["human_label"] is None
+    assert score(preds, {})["relabel"] is None
 
 
 def test_openai_payload_constrains_to_labels():
@@ -85,7 +85,7 @@ def test_encoder_npz_alignment():
         align(test, probs, np.array([0, 2, 1]))
 
 
-def test_rescore_adds_human_scores_later(items, tmp_path):
+def test_rescore_adds_relabel_scores_later(items, tmp_path):
     from jeju_lora.predict import rescore_all
 
     preds = run_predictions(StubBackend(items), items[:14], "jeju", [])
@@ -97,7 +97,7 @@ def test_rescore_adds_human_scores_later(items, tmp_path):
     updated = rescore_all(tmp_path / "p", tmp_path / "m", {1: 1, 4: 4})
     assert updated == ["x"]
     out = json.loads((tmp_path / "m" / "x.json").read_text())
-    assert out["tag"] == "x" and out["human_label"]["n"] == 2
+    assert out["tag"] == "x" and out["relabel"]["n"] == 2
 
 
 def test_rescore_skips_other_split(items, tmp_path):
@@ -111,7 +111,7 @@ def test_rescore_skips_other_split(items, tmp_path):
         body = {"tag": tag, "split": split, **score(preds, {})}
         (tmp_path / "m" / f"{tag}.json").write_text(json.dumps(body))
     assert rescore_all(tmp_path / "p", tmp_path / "m", {1: 1}, "splits_sentence") == ["s"]
-    assert json.loads((tmp_path / "m" / "r.json").read_text())["human_label"] is None
+    assert json.loads((tmp_path / "m" / "r.json").read_text())["relabel"] is None
 
 
 def test_rescore_refuses_missing_gold(tmp_path, monkeypatch):
@@ -120,7 +120,7 @@ def test_rescore_refuses_missing_gold(tmp_path, monkeypatch):
     from jeju_lora.predict import rescore_main
 
     (tmp_path / "m").mkdir()
-    body = json.dumps({"tag": "x", "human_label": {"n": 2}})
+    body = json.dumps({"tag": "x", "relabel": {"n": 2}})
     (tmp_path / "m" / "x.json").write_text(body)
     argv = ["rescore", "--gold", str(tmp_path / "none.jsonl"), "--metrics-dir", str(tmp_path / "m")]
     monkeypatch.setattr(sys, "argv", argv)

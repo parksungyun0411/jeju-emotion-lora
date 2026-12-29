@@ -1,6 +1,7 @@
 """평가셋에 대해 생성 → 파싱 → 지표. 기계 라벨(GPT-4o)과 독립 재라벨 양쪽으로 잰다.
 
-독립 재라벨은 GPT-4o 라벨을 보지 않고 다시 붙인 라벨이다(reviews/README.md).
+독립 재라벨은 GPT-4o 라벨을 보지 않고 다시 붙인 라벨이다. 지금 저장소의 재라벨은 사람이 아니라
+Claude Opus 5.5가 붙였다(reviews/README.md). 지표 파일에서는 `relabel` 키에 들어간다.
 
 예:
   python -m jeju_lora.predict --backend openai --model qwen3-4b-lora-merged \
@@ -53,9 +54,11 @@ def score(preds: list[dict], gold: dict[int, int]) -> dict:
             [p["gold"] for p in preds], [p["pred"] for p in preds]
         )
     }
-    human = [(gold[p["row_id"]], p["pred"]) for p in preds if p["row_id"] in gold]
-    result["human_label"] = (
-        classification_metrics([h for h, _ in human], [p for _, p in human]) if human else None
+    relabel = [(gold[p["row_id"]], p["pred"]) for p in preds if p["row_id"] in gold]
+    result["relabel"] = (
+        classification_metrics([g for g, _ in relabel], [p for _, p in relabel])
+        if relabel
+        else None
     )
     return result
 

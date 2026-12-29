@@ -47,7 +47,7 @@ def test_single_model_scores_dual_only(setup, monkeypatch):
     assert out["backend"] == "encoder" and out["device"] == "mps"
     assert out["machine_label"]["accuracy"] == 0.75
     # 재라벨: row 10 → 0 맞음, row 13 → 재라벨 2, 예측 2 → 맞음
-    assert out["human_label"]["n"] == 2 and out["human_label"]["accuracy"] == 1.0
+    assert out["relabel"]["n"] == 2 and out["relabel"]["accuracy"] == 1.0
     rows = read_jsonl(tmp_path / "pred" / "dual.jsonl")
     assert [r["pred"] for r in rows] == [0, 1, 2, 2] and "pred_koelectra" not in rows[0]
 

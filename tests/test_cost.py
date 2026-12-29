@@ -39,7 +39,7 @@ def test_rows_from_files(tmp_path):
         json.dumps(
             {
                 "machine_label": {"f1_macro": 0.5, "invalid_rate": 0.0},
-                "human_label": None,
+                "relabel": None,
             }
         )
     )
@@ -50,7 +50,7 @@ def test_rows_from_files(tmp_path):
     a = rows[0]
     assert a["usd_per_million"] == pytest.approx(0.72 / (200 * 3600) * 1e6)
     assert a["p95_ms"] == pytest.approx(250)
-    assert a["f1_human"] is None
+    assert a["f1_relabel"] is None
     md = render_markdown(rows, 0.72, "test-gpu")
     assert (
         "| A | 측정 전 | 측정 전 | 측정 전 | 0.5000 | 측정 전 | 0.0000 | 200.0 | 250 | 1.00 |" in md
@@ -126,11 +126,11 @@ def test_not_run_rows_show_reason(tmp_path):
     assert "요금 근거: 출처 X" in md
 
 
-def test_no_human_rows_show_dash(tmp_path):
+def test_no_relabel_rows_show_dash(tmp_path):
     (tmp_path / "metrics").mkdir()
     (tmp_path / "metrics" / "r.json").write_text(
         json.dumps({"split": "splits", "machine_label": {"f1_macro": 0.8, "invalid_rate": 0.0}})
     )
-    cfg = {"rows": [{"name": "R", "metrics": "r", "no_human": True}]}
+    cfg = {"rows": [{"name": "R", "metrics": "r", "no_relabel": True}]}
     md = render_markdown(build_rows(cfg, tmp_path, None), None, "g")
     assert "| R | 원 행 단위 | 측정 전 | 측정 전 | 0.8000 | — | 0.0000 | — | — | — |" in md
