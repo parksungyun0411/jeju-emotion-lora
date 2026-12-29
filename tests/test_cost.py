@@ -104,6 +104,19 @@ def test_split_precision_backend_come_from_files(tmp_path):
     assert rows[0]["usd_per_million"] is None
 
 
+def test_precision_falls_back_to_report_cfg(tmp_path):
+    (tmp_path / "metrics").mkdir()
+    machine = {"f1_macro": 0.6, "invalid_rate": 0.0}
+    for tag, extra in (("p", {}), ("q", {"precision": "fp16"})):
+        (tmp_path / "metrics" / f"{tag}.json").write_text(
+            json.dumps({"backend": "perf_loop", "machine_label": machine, **extra})
+        )
+    cfg = {"rows": [{"name": t, "metrics": t, "precision": "nf4"} for t in ("p", "q")]}
+    rows = build_rows(cfg, tmp_path, None)
+    assert [r["precision"] for r in rows] == ["nf4", "fp16"]  # 파일 값이 먼저다
+    assert rows[0]["backend"] == "분류 헤드 로그 확률 평균"
+
+
 def test_not_run_rows_show_reason(tmp_path):
     cfg = {"rows": [{"name": "C LoRA", "metrics": "c", "not_run": "T4 할당 한도"}]}
     rows = build_rows(cfg, tmp_path, 0.1)

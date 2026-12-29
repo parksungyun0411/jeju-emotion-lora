@@ -7,6 +7,7 @@ report.yaml의 행에 `not_run: 사유`가 있으면 그 행은 '측정 안 함'
 `no_human: true`인 행은 독립 재라벨 열을 '—'로 둔다
 (재라벨 문항을 뽑은 분할과 그 행의 분할이 다를 때).
 분할·정밀도·백엔드 열은 측정 파일에 기록된 값을 그대로 옮긴다.
+파일에 정밀도가 없는 행은 report.yaml의 `precision`을 쓴다.
 
   python -m jeju_lora.cost --gpu-usd-per-hour 0.69 --gpu-name "RTX 4090"
 """
@@ -26,6 +27,7 @@ BACKEND_NAMES = {
     "hf": "transformers 생성",
     "hf-score": "transformers 라벨 점수",
     "encoder": "PyTorch 배치",
+    "perf_loop": "분류 헤드 로그 확률 평균",
 }
 SECONDS_PER_HOUR = 3600
 
@@ -83,7 +85,7 @@ def build_rows(report_cfg: dict, reports_dir: Path, gpu_usd_per_hour: float | No
             {
                 "name": r["name"],
                 "split": SPLIT_NAMES.get(split, split),
-                "precision": _field(m, t, "precision"),
+                "precision": _field(m, t, "precision") or r.get("precision"),
                 "backend": _backend(m, t),
                 "f1_machine": m["machine_label"]["f1_macro"] if m else None,
                 "f1_human": human["f1_macro"] if human else None,
