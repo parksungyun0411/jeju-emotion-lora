@@ -100,6 +100,9 @@ def render_markdown(report: dict) -> str:
         "| 같은 문장에 라벨이 둘 이상인 문장 / 행 | "
         f"{d['conflicting_sentences']:,} / {d['conflicting_rows']:,} |",
         "",
+        "원 라벨링 파일은 감정별 행 수를 맞추려고 같은 문장을 한 감정 안에서 최대 "
+        f"{max(v['max_copies'] for v in d['per_label'].values())}번 복제했다.",
+        "",
         "| 감정 | 행 | 고유 문장 | 최대 복제 |",
         "|---|---:|---:|---:|",
     ]
@@ -114,11 +117,13 @@ def render_markdown(report: dict) -> str:
         "## 원 분할(행 단위 7:1:2, seed 42)의 train·test 겹침",
         "",
         "원 저장소 재현 코드의 절차·시드(seed 42)로 이 파일을 다시 나눈 분할이다. "
-        "발표 때의 시드는 남아 있지 않다. 원 보고서(원 저장소 docs/bert_improvement_report.md의 "
-        "9e62b46 이전 판)의 분할 크기("
+        "발표 때의 시드는 남아 있지 않아(원 저장소 README) 원 실험의 분할 그 자체는 아니다.",
+        "",
+        "행 수도 원 보고서와 다르다. 원 보고서의 분할 크기("
         + " / ".join(f"{v:,}" for v in ORIGINAL_SIZES.values())
         + f")는 전처리 후 {sum(ORIGINAL_SIZES.values()):,}행 기준이고 "
-        f"이 파일은 {d['rows']:,}행이라, 원 실험의 분할과는 행 수부터 다르다.",
+        f"이 파일은 {d['rows']:,}행이다. 이 크기는 원 저장소 `docs/bert_improvement_report.md`의 "
+        "2026-10-28 커밋 9e62b46 이전 판(15행)에서 가져왔다. 지금 판에는 크기 줄이 없다.",
         "",
         f"test {o['test_rows']:,}행 가운데 **{o['in_train']:,}행({o['share']:.1%})** 은 "
         "같은 제주어 문장이 train에 있다. "
@@ -142,6 +147,12 @@ def render_markdown(report: dict) -> str:
                 f"{v['unseen_rows']:,}",
             )
         )
+    lines += [
+        "",
+        "이 분할로 원 코드를 다시 돌린 결과를 train에 같은 문장이 있는 행과 없는 행으로 나눈 "
+        "점수는 [diagnostics/row_split_seen_unseen.md](diagnostics/row_split_seen_unseen.md)에 "
+        "있다.",
+    ]
     s = report.get("sentence_split")
     if s:
         lines += [
