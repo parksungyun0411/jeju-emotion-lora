@@ -1,34 +1,27 @@
 # 성능 루프 장부 (문장 단위 분할 val macro-F1 ≥ 0.84 목표)
 
-이 파일만 읽고 다음 세션이 이어서 돌릴 수 있게 쓴다. 사본: iCloud `Personal/개발_측정_이어하기/jeju_perf_loop/LEDGER.md`.
+이 파일만 읽고 다음 세션이 이어서 돌릴 수 있게 쓴다.
 
 ## 현재 상태 (맨 위 유지)
 
 | 항목 | 값 |
 |---|---|
-| 현재 최고 val 구성 | (R1 기준) 단일: kanana-1.5-8b QLoRA pair(r1_k8_pair, 0.666 epoch). 앙상블: k8 0.5·KcELECTRA pair 0.25·RoBERTa-large std 0.25 + 클래스 편향 |
-| 현재 최고 val macro-F1 | 단일 0.5526(편향 보정 5겹 oof 0.5641) · 앙상블+편향 in-sample 0.5811 / 5겹 oof 0.5632. **목표 0.84와 약 0.28 차이** |
-| 이번 주 누적 GPU 시간 | 주 시작 2026-11-07 00:00 UTC(11-14 09:00 KST에 다시 참). jeju-perf 몫 최대 12 h, 10-28 이후 이 계정 커널 없음 → R2 전 0 h. R2 상한 10.5 h(감시 종료 +10분). 지난 주(10-24) 루프 합계 4.2 h(smoke 0.2 + R1 4.0) |
-| 비공개 데이터셋 | `seongyunpark0411/jeju-perf-private` (2026-10-28 02:52 UTC 생성, 루프가 끝나면 `yes \| kaggle datasets delete` 로 삭제). data_perf.tgz sha256 d1e7c2a6…26e3: train.jsonl c1c70f47…, val.jsonl 2752cf8f…, test_nolabel.jsonl 9479ba68… (라벨 없음 확인) |
-| 브랜치·작업 트리 | `perf-loop` · `/Users/psyreo/Documents/GitHub/personal/jeju-emotion-lora-perf` (perf-loop만 push, main은 건드리지 않음) |
-| test 평가 | 0회 (루프 종료 때 1회만) |
+| 최종 구성 (R3, val로만 고름) | LLM 분류 헤드 5개의 로그 확률 단순 평균, 편향 없음: r1_k8_pair·r2_k8_pair·r2_k8_std(kanana-1.5-8b QLoRA)와 r2_k2_pair·r2_k2_std(kanana-1.5-2.1b LoRA), 각 0.2 (`final_recipe.json`) |
+| 최고 val macro-F1 | 단일 0.5690(r2_k8_pair) · 최종 구성 0.5762. **목표 0.84에 못 미침(차이 약 0.26)** |
+| 누적 GPU 시간 | 루프 합계 12.1 h: 10-24 주 4.2 h(smoke 0.2 + R1 4.0), 11-07 주 7.9 h(R2) |
+| 비공개 데이터셋 | `seongyunpark0411/jeju-perf-private` (2026-10-28 02:52 UTC 생성, 아직 남아 있음. 루프가 끝났으므로 `yes \| kaggle datasets delete` 로 지울 대상). data_perf.tgz sha256 d1e7c2a6…26e3: train.jsonl c1c70f47…, val.jsonl 2752cf8f…, test_nolabel.jsonl 9479ba68… (라벨 없음 확인) |
+| 브랜치 | `perf-loop` (main은 건드리지 않음) |
+| test 평가 | 0회 (아래 '최종 test 평가 계획'대로 1회만) |
 
-상태 (2026-11-12): R1 결과 수거·집계 끝(`r1_val.json`). R2 커널 `jeju-perf-r2`(코드 f06aa46)를 01:04 UTC(10:04 KST)에 올렸고 01:06 UTC에 RUNNING. 상한 10.5 h라 늦어도 11:45 UTC(20:45 KST)쯤 끝난다.
-올리기 전 점검(맥, 학습 없음): 길이별 묶음 DataLoader를 실제 collate로 돌려 라벨·idx 일치·배치 수 1,148·grad-accum 1·2의 step 수 확인, 작은 랜덤 Llama로 비양자화 LoRA+grad-ckpt에서 LoRA_B·score가 그래디언트를 받는 것 확인(transformers 5.18.0·peft 0.21.1, CPU).
+상태 (2026-12-29): R2 결과 수거·집계(`r2_val.json`, `r12_val.json`), R3 선택(`r3_select.json`)까지 끝났다. val이 목표에 못 미치지만 여기서 루프를 멈춘다.
 
-이어하기
-1. `kaggle kernels status seongyunpark0411/jeju-perf-r2` → COMPLETE면
-   `kaggle kernels output seongyunpark0411/jeju-perf-r2 -p <작업폴더>/out/r2` (로컬 작업폴더: `_archive/jeju-perf-kaggle/`, 데이터 포함이라 git 밖)
-2. `out/r2/summary.json`의 벽시계(`wall_min`)를 이 장부 GPU 표와 공동 장부(`kaggle_gpu_ledger.md`)의 R2 줄에 채운다.
-3. 작업 트리에서 `PYTHONPATH=src python -m jeju_lora.perf.ensemble ../_archive/jeju-perf-kaggle/out/r2/out/* --out reports/perf_loop/r2_val.json`(R2만),
-   R1+R2 합친 것은 `... out/r1/out/* out/r2/out/* --out reports/perf_loop/r12_val.json`. 실행 폴더는 상대 경로로 넘긴다(처방 recipe에 로컬 사용자 경로가 남지 않게, final.py는 작업 트리에서 돌린다). test 로짓은 읽지 않는다.
-   새 컴퓨터에서는 비공개 데이터셋 폴더(data_perf.tgz)를 다시 만들 필요가 없다(Kaggle에 이미 있음). 로컬 val 채점에는 `data/splits_sentence/val.jsonl`이 아니라 커널 출력 logits.npz의 val_label을 쓴다.
+### 최종 test 평가 계획 (채점 전에 적음)
 
-다음 계획 3개
-
-1. (실행) R2: 아래 R2 행. LLM 1 epoch 완주(k8 pair·k8 std·k2 pair·k2 std)와 인코더 정규화(R-Drop·LLRD·EMA) 다중 시드
-2. R3(GPU 불필요): R1·R2 val 로짓 앙상블(전진 선택)과 클래스 편향 보정, 5겹 oof로 낙관 정도 기록, 클래스별 혼동 분석(분노·공포·혐오가 낮다)
-3. R4 후보(R2 결과로 확정): 이기는 LLM 입력으로 다른 시드·2 epoch, 또는 다른 LLM(Qwen3-8B·Midm-2.0 분류 헤드, 라이선스·revision 확인 뒤). DAPT는 JIT 라이선스(NC) 확인 전엔 train 문장만으로
+- 처방: `reports/perf_loop/final_recipe.json`. test 라벨을 읽지 않고 적용만 해서 10,496건의 예측이 나오는 것을 확인했다.
+- 채점은 한 번: `python -m jeju_lora.perf.final --recipe reports/perf_loop/final_recipe.json --tag perf_best --gold reviews/relabel_claude/gold.jsonl --i-know-this-is-the-single-test-evaluation`
+  (GPT-4o 라벨 10,496건과 독립 재라벨 277건을 같은 실행에서 함께 잰다)
+- 비교는 저장된 예측으로 두 번: `make compare A=perf_best B=lora_kanana-1.5-2.1b_fp16`(기존 최고), `make compare A=perf_best B=encoder_ensemble`
+- 값이 어떻게 나오든 그대로 적고 구성을 다시 고르지 않는다.
 
 ## 원칙 (위반하면 전부 무효)
 
@@ -76,7 +69,7 @@
 | jeju-perf-smoke | 2026-10-28 02:53 | 0.2 | 0.2 |
 | jeju-perf-r1 | 2026-10-28 03:13 | 4.0 (wall_min 240.5) | 4.2 |
 | (주 2026-11-07 시작) | | | |
-| jeju-perf-r2 | 2026-11-12 01:04 | (01:06 UTC RUNNING 확인, 상한 10.5 → 늦어도 11:45 UTC쯤 끝. 끝나면 wall_min으로) | |
+| jeju-perf-r2 | 2026-11-12 01:04 | 7.9 (wall_min 473.6) | 7.9 |
 
 ## 라운드
 
@@ -84,7 +77,8 @@
 |---|---|---|---|---|---:|---|---|---|
 | R0 | 10-28 | 학습기·커널 경로가 T4에서 돈다 | 작은 표본(512~3,200행)으로 10개 경로 점검 | jeju-perf-smoke (ec76255) | 0.2 | 점검용(val 앞 256~512건) — 성능 비교에 쓰지 않음 | — | 실패 4: kanana-2.1b 설정 검증(토크나이저가 우회보다 먼저 불림)·mDeBERTa fp16 체크포인트(GradScaler)·DeBERTa-ko 토크나이저(transformers 5 Unigram 재구성) → 3ce6c37에서 고침. 참고: kanana-8b QLoRA는 train 960행만으로 val 앞 256건 0.42 |
 | R1 | 10-28 | 인코더·LLM 기준선, 입력(jeju·std·pair) 비교 | 11개 경로(spec `r1`), 4.0 h 상한 | jeju-perf-r1 (3ce6c37) | 4.0 | 단일 최고 k8 pair **0.5526**(편향 oof 0.5641) · 앙상블+편향 in-sample 0.5811 / oof **0.5632**. 앙상블 클래스별: 중립 .604·행복 .726·슬픔 .635·분노 .540·놀람 .561·공포 .522·혐오 .481 | LLM·std 입력 유지, jeju 단독·Dual·DeBERTa pair 폐기 | 아래 'R1 실행별'. k2 OOM, XLM-R·KoELECTRA pair·mDeBERTa SKIP |
-| R2 | 11-12 | (1) LLM은 1 epoch를 끝까지 돌리면 오른다 (2) std 입력이 LLM에서도 낫다 (3) 인코더는 R-Drop·LLRD·EMA로 오른다 (4) 시드·입력·모델을 바꾼 멤버가 앙상블 oof를 올린다 | 아래 'R2 구성' | jeju-perf-r2 (f06aa46) | (상한 10.5) | (결과 대기) | | |
+| R2 | 11-12 | (1) LLM은 1 epoch를 끝까지 돌리면 오른다 (2) std 입력이 LLM에서도 낫다 (3) 인코더는 R-Drop·LLRD·EMA로 오른다 (4) 시드·입력·모델을 바꾼 멤버가 앙상블 oof를 올린다 | 아래 'R2 구성' | jeju-perf-r2 (f06aa46) | 7.9 | 단일 최고 k8 pair **0.5690**(편향 oof 0.5666) · R1+R2 전진 선택+편향 in-sample 0.5876 / oof 0.5719 | LLM 두 크기·두 입력 유지, 인코더는 전진 선택에서 가중치 0 | 13개 모두 OK(SKIP·실패 없음). 아래 'R2 실행별' |
+| R3 | 12-29 | 서로 다른 LLM 실행을 섞으면 단일보다 낫다 | 저장된 val 로짓만으로 후보 6개 비교(`select_final.py`) | 없음(맥 CPU) | 0 | LLM 5개 단순 평균 **0.5762** | 최종 구성으로 채택 | 아래 'R3 선택' |
 
 ### R1 실행별 (val 5,248건, 평가 시점은 val 최고, `reports/perf_loop/r1_val.json`)
 
@@ -135,8 +129,54 @@
 | 1 | 3 | r2_mdeb_std | mDeBERTa-v3-base std | 5 ep, lr 3e-5 | 18 |
 | 1 | 4 | r2_deb_std | DeBERTa-v3-ko std | 5 ep, lr 5e-5 | 16 |
 
+### R2 실행별 (val 5,248건, 평가 시점은 val 최고, `reports/perf_loop/r2_val.json`)
+
+| 실행 | 입력 | val macro-F1 | 편향 in-sample | 편향 5겹 oof | 최고 시점(epoch) | 분 |
+|---|---|---:|---:|---:|---|---:|
+| r2_k8_pair (kanana-1.5-8b QLoRA, 시드 7) | pair | 0.5690 | 0.5802 | 0.5666 | 1 / 1 (0.5에서 0.5116) | 229.1 |
+| r2_k8_std (kanana-1.5-8b QLoRA, 시드 13) | std | 0.5667 | 0.5765 | 0.5631 | 1 / 1 | 172.4 |
+| r2_k2_std (kanana-1.5-2.1b LoRA, 시드 7) | std | 0.5654 | 0.5730 | 0.5585 | 2 / 2 | 105.4 |
+| r2_k2_pair (kanana-1.5-2.1b LoRA, 시드 42) | pair | 0.5575 | 0.5683 | 0.5607 | 2 / 2 | 140.4 |
+| r2_rl_std_reg_s13 (RoBERTa-large 정규화) | std | 0.5452 | 0.5521 | 0.5416 | 3 / 4 | 34.5 |
+| r2_rl_std_reg_s7 | std | 0.5450 | 0.5535 | 0.5379 | 4 / 4 | 34.6 |
+| r2_rl_std_reg (시드 42) | std | 0.5449 | 0.5523 | 0.5420 | 4 / 4 | 36.1 |
+| r2_rl_pair_reg | pair | 0.5414 | 0.5527 | 0.5377 | 3 / 4 | 52.6 |
+| r2_rl_std_s7 (R1 설정, 시드 7) | std | 0.5368 | 0.5452 | 0.5316 | 4 / 4 | 22.3 |
+| r2_kc_std_reg (KcELECTRA 정규화) | std | 0.5357 | 0.5506 | 0.5391 | 4 / 5 | 14.3 |
+| r2_deb_std (DeBERTa-v3-ko) | std | 0.5160 | 0.5235 | 0.5163 | 5 / 5 | 15.3 |
+| r2_xlmr_std (XLM-R-large) | std | 0.5111 | 0.5216 | 0.5026 | 4 / 4 | 31.0 |
+| r2_mdeb_std (mDeBERTa) | std | 0.4842 | 0.4934 | 0.4835 | 3 / 5 | 23.4 |
+
+가설별 결과
+- (1) LLM 1 epoch 완주: k8 pair가 0.5526(0.666 epoch)에서 0.5690으로 올랐다. 시드와 길이별 묶음도 함께 바뀌어 완주만의 효과로 나누지는 못한다.
+- (2) LLM에서도 std가 낫다: 갈리지 않았다. k8은 pair가 0.0023, k2는 std가 0.0079 높고 시드가 한 개씩이다.
+- (3) 인코더 정규화 묶음: RoBERTa-large std에서 시드 3개가 0.5449~0.5452로, R1 설정 시드 2개(0.5370·0.5368)보다 약 0.008 높다.
+- (4) 멤버를 바꾼 앙상블: R3에서 단일보다 약 0.014 높다(oof 평균 0.5762 대 0.5623).
+- 2.1B LoRA(0.565)가 8B QLoRA(0.569)와 0.004 차이다. 학습 시간은 2.1B가 105~140분(2 epoch), 8B가 172~229분(1 epoch)이다.
+
+### R3 선택 (`reports/perf_loop/r3_select.json`, `src/jeju_lora/perf/select_final.py`)
+
+R1·R2의 20개 실행에서 후보 6개를 비교했다. 점수는 겹 나누기 시드 0~9의 5겹 oof macro-F1 평균이고, 실행 고르기·가중치·편향은 겹마다 다시 정한다.
+
+| 후보 | oof 평균 (최소~최대) | in-sample | val 전체로 맞춘 구성 |
+|---|---:|---:|---|
+| 단일 최고 | 0.5623 (0.5577~0.5652) | 0.5690 | r2_k8_pair |
+| 단일 최고 + 편향 | 0.5617 (0.5586~0.5670) | 0.5802 | r2_k8_pair |
+| 전진 선택 | 0.5716 (0.5648~0.5790) | 0.5808 | r2_k8_pair 2/3·r2_k2_std 1/3 |
+| 전진 선택 + 편향 | 0.5704 (0.5663~0.5734) | 0.5876 | r2_k8_pair 2/3·r2_k2_std 1/3 |
+| **LLM 5개 단순 평균** | **0.5762** (맞추는 값이 없어 겹과 무관) | 0.5762 | r1_k8_pair·r2_k8_pair·r2_k8_std·r2_k2_pair·r2_k2_std 각 0.2 |
+| LLM 5개 단순 평균 + 편향 | 0.5754 (0.5719~0.5799) | 0.5870 | 〃 |
+
+- 규칙(oof 평균이 가장 높은 것)은 이 표를 계산하기 전에 정했다. 단일과 전진 선택+편향의 시드 0 oof 값은 그 전에 `ensemble.py` 출력으로 본 상태였고, 단순 평균은 보지 않았다. 원래 계획에는 전진 선택만 있었고 단순 평균은 이번에 넣은 후보다.
+- 후보 차이(0.005 안팎)는 겹 나누기 흔들림과 비슷한 크기라 단순 평균이 확실히 낫다고 말할 수는 없다. 편향 보정은 세 경우 모두 oof를 올리지 못했다.
+- 평가 시점(epoch)은 val 전체로 골랐으므로 표의 값은 그만큼 낙관적이다.
+- 최종 구성 클래스별 val F1: 중립 .613·행복 .735·슬픔 .653·분노 .519·놀람 .511·공포 .522·혐오 .481, 정확도 0.619.
+- 혼동(행=GPT-4o 라벨): 슬픔→중립 271·중립→슬픔 230·행복→중립 163·분노→중립 149·중립→행복 139. 오류 2,000건 중 1,335건(66.8%)이 중립과 다른 감정 사이다. 재현율은 혐오 0.436·공포 0.449·분노 0.482·놀람 0.486이 낮다.
+- 라이선스: 최종 구성은 kanana 두 모델(Apache-2.0)뿐이다. KLUE RoBERTa-large는 R1·R2 비교 실행(8개)에만 쓰였고 최종 구성에는 없다. JIT 말뭉치는 어느 실행에도 쓰지 않았다(학습 자료는 train.jsonl 하나).
+- 입력 겹침: 제주어 문장은 val·test와 train이 겹치지 않는다. 표준어 열로 보면 공백 정규화 뒤 val 4건·test 18건이 train에도 있다(제주어 문장이 다르고 표준어 번역이 같은 경우). 전체의 0.1~0.2%라 분할을 바꾸지 않고 적어 둔다.
+
 ## 0.84와의 차이 (숨기지 않는다)
 
-- R1 val 최고는 단일 0.553, 앙상블 oof 0.563이다. 목표 0.84와 약 0.28 떨어져 있다.
+- 두 회차를 돌고 val 최고는 단일 0.569, 최종 구성 0.576이다. 목표 0.84와 약 0.26 떨어져 있고, R1에서 R2·R3로 오른 폭은 0.01~0.02다.
 - 0.84는 누수 있는 행 단위 분할에서 나온 값이다. 원 test의 70.4%가 train에도 있는 문장이었고(클래스 균형용 복제 최대 56배), 원 코드를 원 분할로 다시 돌린 앙상블 0.8393에서 train에 같은 문장이 있는 test 행의 정확도는 0.970, 없는 행은 0.561이었다(README, `reports/leakage.md`, `reports/diagnostics/row_split_seen_unseen.md`). 문장 단위 분할에는 이 겹침이 없다.
 - GPT-4o 라벨과 독립 재라벨(사람이 아니라 Claude Opus 5.5가 GPT-4o 라벨을 보지 않고 붙인 것)의 일치는 40.1%, κ 0.300이다. 라벨 경계가 크게 흔들려 문장 단위 분할로는 0.84에 닿지 못할 수 있다. 회차마다 진척을 그대로 적고 부풀리지 않는다.

@@ -8,7 +8,7 @@ import pytest
 from sklearn.metrics import f1_score
 
 from jeju_lora.data import read_jsonl, write_jsonl
-from jeju_lora.perf import ensemble, inputs, kernel
+from jeju_lora.perf import ensemble, inputs, kernel, select_final
 from jeju_lora.perf.train_cls import class_weights, parse_args
 
 
@@ -138,6 +138,21 @@ def test_greedy_ensemble_weights_sum_to_one():
     _, b = _noisy_logits(seed=2)
     w, bias = ensemble.greedy_ensemble([a, b], y)
     assert w.sum() == pytest.approx(1.0) and bias.shape == (7,)
+
+
+def test_select_final_candidates():
+    y, a = _noisy_logits(seed=1)
+    _, b = _noisy_logits(seed=1)
+    _, c = _noisy_logits(seed=2)
+    members, is_llm = [a, b, c], np.array([1.0, 1.0, 0.0])
+    w, bias = select_final.fit("llm_mean", False, members, y, is_llm)
+    assert w.tolist() == [0.5, 0.5, 0.0] and not bias.any()
+    # 맞추는 값이 없으면 겹을 어떻게 나눠도 oof가 전체 점수와 같다
+    full = ensemble.macro_f1(y, select_final.blend(w, members).argmax(-1))
+    for seed in (0, 1):
+        assert select_final.oof_f1("llm_mean", False, members, y, is_llm, seed) == full
+    w, _ = select_final.fit("single", True, members, y, is_llm)
+    assert w.sum() == 1.0 and np.count_nonzero(w) == 1
 
 
 def test_apply_recipe_combines_members_without_labels(tmp_path):
