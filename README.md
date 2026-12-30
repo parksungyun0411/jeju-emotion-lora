@@ -55,6 +55,7 @@
 - 비용은 Colab 종량제 요금으로 환산한 T4 $0.1069/h를 썼습니다(근거는 [docs/kaggle_t4.md](docs/kaggle_t4.md)). 측정은 Kaggle 무료 T4에서 했습니다. 인코더는 배치 순전파, LLM은 HTTP 서버 경유로 재서 인코더 쪽에는 서버 오버헤드가 빠져 있습니다.
 - 수치는 [reports/metrics/](reports/metrics/)·[reports/throughput/](reports/throughput/)의 json에서 옮겼고, 전체 표는 [reports/RESULTS.md](reports/RESULTS.md)에 있습니다. 무효 응답(7개 라벨 밖 출력)은 모든 LLM 실행에서 0건입니다.
 - 원 행 단위 분할(누수 있음)에서 다시 잰 원 코드 값은 Dual KR-BERT 0.8310, KoELECTRA 0.8199, 앙상블 0.8393입니다. 분할이 달라 위 표와 비교하지 않습니다.
+- KoELECTRA 값(0.4968, 행 단위 분할 0.8199)과 이를 쓴 앙상블 값(0.5192, 0.8393)은 원 저장소 `f9fb76a`까지의 코드로 잰 것이고, KoELECTRA의 실제 드롭아웃은 0.1이었습니다. 원 코드가 설정값 0.2를 모델에 반영하지 못했기 때문이며, 원 저장소가 2026-12-30 [`2cdc668`](https://github.com/parksungyun0411/jeju-emotion-analysis/commit/2cdc668)에서 고쳤습니다. 고친 코드로 다시 학습하지는 않았습니다. Dual KR-BERT의 학습 조건은 이 수정으로 바뀌지 않습니다.
 - 독립 재라벨은 **사람이 아니라 Claude Opus 5.5가** GPT-4o 라벨을 보지 않고 붙인 라벨입니다. GPT-4o와의 일치는 40.1%(κ 0.300)이고, 불일치 대부분은 GPT-4o가 감정을 붙인 문장을 Claude가 중립으로 본 경우입니다. 정답 대용이 아니라 라벨 경계가 흔들리는 정도를 보는 참고값입니다([reviews/README.md](reviews/README.md)).
 - **재라벨 정확도는 학습하지 않은 Midm 제로샷(LoRA용 템플릿)이 0.5668로 가장 높습니다.** 아래 '성능 반복'의 최종 구성은 0.5162, kanana LoRA는 0.4224입니다. 재라벨은 277건 중 177건이 중립이라 중립으로만 답해도 0.639가 나옵니다. Midm 제로샷은 175건을, 최종 구성은 68건을 중립으로 골랐습니다. 표의 재라벨 열은 macro-F1이고, 정확도는 `reports/metrics/`의 `relabel`에 있습니다.
 
@@ -164,7 +165,7 @@ make split && make verify-split   # 재현 코드의 절차·시드로 나눈 �
 
 `make verify-split`은 같은 파일에 두 분할 함수를 돌린 row_id 순서가 같은지를 통과 조건으로 봅니다. 분할 크기가 원 보고서와 다른 것은 경고로만 알립니다(`STRICT=1`이면 실패). 크기가 다른 이유는 [reports/leakage.md](reports/leakage.md)에 있습니다.
 
-원 인코더는 원 코드와 같은 transformers 4.x 환경(`.venv-orig`: transformers 4.57.6, tokenizers 0.22.2, 이 저장소를 `--no-deps -e .`로 설치)에서 원 하이퍼파라미터(7 epoch, 배치 64) 그대로 돌립니다. 결과 표의 인코더 행은 아래 명령으로 만들었습니다. 원 저장소가 기본 위치에 없으면 `--original-repo`를 줍니다.
+원 인코더는 원 코드와 같은 transformers 4.x 환경(`.venv-orig`: transformers 4.57.6, tokenizers 0.22.2, 이 저장소를 `--no-deps -e .`로 설치)에서 원 하이퍼파라미터(7 epoch, 배치 64) 그대로 돌립니다. 결과 표의 인코더 행은 아래 명령으로 만들었습니다. 원 저장소가 기본 위치에 없으면 `--original-repo`를 줍니다. 표와 같은 조건으로 돌리려면 원 저장소를 `f9fb76a`로 체크아웃해야 합니다. 그 뒤 판은 KoELECTRA 드롭아웃이 0.2라 조건이 달라집니다.
 
 ```bash
 # 문장 단위 분할: Dual KR-BERT는 Apple M4 MPS에서 원 코드의 --fp16(bf16 autocast), KoELECTRA와 앙상블은 Kaggle T4에서 fp32
