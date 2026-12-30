@@ -44,8 +44,9 @@ def test_predictions_and_scores(items, tmp_path):
     assert res["relabel"]["accuracy"] == 0.5
 
 
-def test_gold_missing_means_no_relabel_scores(items, tmp_path):
+def test_gold_missing_means_no_relabel_scores(items, tmp_path, capsys):
     assert load_gold(tmp_path / "none.jsonl") == {}
+    assert "none.jsonl" in capsys.readouterr().err  # 재라벨 지표가 빠지는 것을 알린다
     preds = run_predictions(StubBackend(items), items[:7], "jeju", [])
     assert score(preds, {})["relabel"] is None
 

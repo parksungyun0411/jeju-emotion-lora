@@ -11,6 +11,7 @@ Claude Opus 5.5가 붙였다(reviews/README.md). 지표 파일에서는 `relabel
 from __future__ import annotations
 
 import json
+import sys
 import time
 from pathlib import Path
 
@@ -41,9 +42,10 @@ def run_predictions(backend, items: list[dict], input_mode: str, shots: list[dic
 
 
 def load_gold(path: str | Path) -> dict[int, int]:
-    """독립 재라벨 {row_id: label}. 파일이 없거나 비어 있으면 빈 dict."""
+    """독립 재라벨 {row_id: label}. 파일이 없으면 경고하고 빈 dict (GPU 실행이 먼저일 수 있다)."""
     path = Path(path)
     if not path.exists():
+        print(f"경고: 재라벨 파일이 없어 relabel 지표를 비운다: {path}", file=sys.stderr)
         return {}
     return {int(r["row_id"]): int(r["human_label"]) for r in read_jsonl(path)}
 
