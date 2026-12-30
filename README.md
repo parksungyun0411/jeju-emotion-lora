@@ -8,7 +8,8 @@
 
 다시 검증하면서 두 가지를 찾았습니다.
 
-- **test 행의 70.4%가 train에도 있는 문장이었습니다.** 원 저장소 재현 코드의 절차와 시드로 다시 나눈 행 단위 분할에서 센 값입니다. 이 분할의 앙상블 macro-F1은 0.8393으로 원 README의 0.84와 맞지만, train에 같은 문장이 있는 test 행의 정확도는 0.970이고 없는 행은 0.561입니다. 그래서 이 저장소는 고유 문장 기준으로 다시 나눈 **문장 단위 분할**(test 10,496문장, train과 겹침 0)로 평가합니다. 겹침을 센 방법과 원 보고서와의 행 수 차이는 [reports/leakage.md](reports/leakage.md)에 있습니다.
+- **test 행의 70.4%가 train에도 있는 문장이었습니다.** 원 저장소 재현 코드의 절차와 시드로 다시 나눈 행 단위 분할에서 센 값입니다. 이 분할의 앙상블 macro-F1은 0.8393으로 원 README의 0.84와 맞지만, train에 같은 문장이 있는 test 행의 정확도는 0.970이고 없는 행은 0.561입니다. 그래서 이 저장소는 고유 문장 기준으로 다시 나눈 **문장 단위 분할**(test 10,496문장, 제주어 문장 기준 train과 겹침 0)로 평가합니다. 겹침을 센 방법과 원 보고서와의 행 수 차이는 [reports/leakage.md](reports/leakage.md)에 있습니다.
+  - 겹침 0은 제주어 문장을 공백만 정리해 똑같은지 비교한 값입니다. 같은 방법으로 표준어 번역을 비교하면 test 18건이 train에도 있습니다. 문장부호와 띄어쓰기를 모두 지우고 비교하면 제주어 12건, 표준어 29건입니다. 10,496건의 0.3% 아래라 분할은 바꾸지 않았습니다.
 - **감정 번호 1·2의 이름이 뒤바뀌어 있었습니다.** 원 코드의 보고서(원 저장소가 2026-10-28 04f61bd에서 고치기 전 판)와 이 저장소의 첫 구현은 1=슬픔, 2=행복으로 적었습니다. 원 파일의 감정 번호와 GPT-4o 감정 이름 열을 교차표로 대조하면 1=행복, 2=슬픔입니다(`tests/test_labels.py`). 인코더 지표는 번호로 계산해 영향이 없지만, 감정 이름을 프롬프트에 넣는 LLM은 영향을 받습니다. 그래서 정정 전 LLM 실행 결과는 [reports/metrics/_invalid_swapped_names/](reports/metrics/_invalid_swapped_names/)로 옮기고 쓰지 않습니다.
 
 ## 결과 (문장 단위 분할 test 10,496건)
@@ -55,6 +56,7 @@
 - 수치는 [reports/metrics/](reports/metrics/)·[reports/throughput/](reports/throughput/)의 json에서 옮겼고, 전체 표는 [reports/RESULTS.md](reports/RESULTS.md)에 있습니다. 무효 응답(7개 라벨 밖 출력)은 모든 LLM 실행에서 0건입니다.
 - 원 행 단위 분할(누수 있음)에서 다시 잰 원 코드 값은 Dual KR-BERT 0.8310, KoELECTRA 0.8199, 앙상블 0.8393입니다. 분할이 달라 위 표와 비교하지 않습니다.
 - 독립 재라벨은 **사람이 아니라 Claude Opus 5.5가** GPT-4o 라벨을 보지 않고 붙인 라벨입니다. GPT-4o와의 일치는 40.1%(κ 0.300)이고, 불일치 대부분은 GPT-4o가 감정을 붙인 문장을 Claude가 중립으로 본 경우입니다. 정답 대용이 아니라 라벨 경계가 흔들리는 정도를 보는 참고값입니다([reviews/README.md](reviews/README.md)).
+- **재라벨 정확도는 학습하지 않은 Midm 제로샷(LoRA용 템플릿)이 0.5668로 가장 높습니다.** 아래 '성능 반복'의 최종 구성은 0.5162, kanana LoRA는 0.4224입니다. 재라벨은 277건 중 177건이 중립이라 중립으로만 답해도 0.639가 나옵니다. Midm 제로샷은 175건을, 최종 구성은 68건을 중립으로 골랐습니다. 표의 재라벨 열은 macro-F1이고, 정확도는 `reports/metrics/`의 `relabel`에 있습니다.
 
 ## 성능 반복 (목표 val macro-F1 0.84, 못 미침)
 
@@ -106,7 +108,7 @@ oof는 val을 5겹으로 나눠 가중치와 편향을 정한 겹과 재는 겹�
 ```mermaid
 flowchart LR
     D["원 라벨링 파일<br/>127,307행 · GPT-4o 라벨"] --> K["누수 진단<br/>원 분할 test 행 70.4%가 train과 같은 문장"]
-    K --> S["문장 단위 7:1:2 분할<br/>seed 42 · train과 겹침 0"]
+    K --> S["문장 단위 7:1:2 분할<br/>seed 42 · 제주어 문장 겹침 0"]
     S -- train --> L["LoRA 학습<br/>PEFT + TRL"]
     S -- train --> E["KoELECTRA + Dual KR-BERT<br/>원 저장소 재현 코드"]
     S -- test --> H["독립 재라벨 277건<br/>Claude · 블라인드"]
@@ -279,7 +281,7 @@ jeju-emotion-lora/
 
 ## AI 도구 사용
 
-이 저장소의 코드와 문서를 작성하고 고치는 데 AI 코딩 도구(Claude Code)를 썼습니다. 평가에 쓴 독립 재라벨 277건도 사람이 아니라 Claude가 붙였습니다([reviews/README.md](reviews/README.md)). 점수는 `reports/metrics/`에서 다시 확인할 수 있습니다.
+이 저장소의 코드와 문서를 작성하고 고치는 데 AI 코딩 도구(Claude Code)를 썼습니다. 평가에 쓴 독립 재라벨 277건도 사람이 아니라 Claude가 붙였습니다([reviews/README.md](reviews/README.md)). 점수의 집계값은 `reports/metrics/`에서 볼 수 있습니다. 문장별 예측은 저장소에 넣지 않아, 저장소만으로 점수를 다시 계산할 수는 없습니다.
 
 ## 라이선스
 
