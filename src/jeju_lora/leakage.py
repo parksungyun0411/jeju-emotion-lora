@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -16,6 +17,7 @@ from jeju_lora.data import (
     DEFAULT_XLSX,
     JEJU_COL,
     LABEL_COL,
+    STD_COL,
     prepare_frame,
     read_table,
     stratified_split_712,
@@ -74,6 +76,21 @@ def split_overlap(train: pd.DataFrame, test: pd.DataFrame) -> dict:
         "in_train_unique_sentences": int(test.loc[in_train, JEJU_COL].nunique()),
         "unseen_unique_sentences": int(test.loc[~in_train, JEJU_COL].nunique()),
         "per_label": per_label,
+    }
+
+
+def loose_overlap(train: pd.DataFrame, test: pd.DataFrame) -> dict:
+    """표기 차이를 무시하고 비교했을 때 train에도 있는 test 행의 수(제주어, 표준어 번역)."""
+    normalizers = {
+        "whitespace": lambda s: " ".join(s.split()),
+        "punctuation_and_spaces": lambda s: re.sub(r"[\W_]+", "", s),
+    }
+    return {
+        name: {
+            key: int(test[col].map(norm).isin(set(train[col].map(norm))).sum())
+            for key, col in (("jeju", JEJU_COL), ("std", STD_COL))
+        }
+        for name, norm in normalizers.items()
     }
 
 
@@ -173,6 +190,21 @@ def render_markdown(report: dict) -> str:
         lines += ["", "| 감정 | test 문장 |", "|---|---:|"]
         for lab, n in sorted(s["test_label_counts"].items()):
             lines.append(f"| {LABELS[int(lab)]} | {n:,} |")
+    loose = report.get("sentence_split_loose_overlap")
+    if loose:
+        lines += [
+            "",
+            "분할은 제주어 문장이 글자까지 같은지로 나눴다. 표기 차이를 무시하고 비교하면 "
+            "train에도 있는 test 문장은 다음과 같다.",
+            "",
+            "| 비교 방법 | 제주어 | 표준어 번역 |",
+            "|---|---:|---:|",
+        ]
+        for key, name in (
+            ("whitespace", "공백만 정리"),
+            ("punctuation_and_spaces", "문장부호와 띄어쓰기를 모두 지움"),
+        ):
+            lines.append(md_row(name, loose[key]["jeju"], loose[key]["std"]))
     return "\n".join(lines) + "\n"
 
 
@@ -188,11 +220,13 @@ def main() -> None:
 
     df = prepare_frame(read_table(args.data))
     tr, _, te = stratified_split_712(df)
+    s = sentence_split(df)
     report = {
         "source_file": Path(args.data).name,
         "duplicates": duplicate_profile(df),
         "original_split_overlap": split_overlap(tr, te),
-        "sentence_split": split_summary(sentence_split(df)),
+        "sentence_split": split_summary(s),
+        "sentence_split_loose_overlap": loose_overlap(s.train, s.test),
     }
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)

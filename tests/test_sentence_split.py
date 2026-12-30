@@ -1,7 +1,7 @@
 import pandas as pd
 
 from jeju_lora.data import JEJU_COL, LABEL_COL, STD_COL, prepare_frame, stratified_split_712
-from jeju_lora.leakage import duplicate_profile, render_markdown, split_overlap
+from jeju_lora.leakage import duplicate_profile, loose_overlap, render_markdown, split_overlap
 from jeju_lora.sentence_split import sentence_split, split_summary
 
 
@@ -44,6 +44,19 @@ def test_sentence_split_has_no_overlap_and_drops_conflicts():
     assert abs(len(te) - 0.2 * n) <= 2
 
 
+def test_loose_overlap_ignores_spacing_then_punctuation():
+    cols = [JEJU_COL, STD_COL]
+    train = pd.DataFrame([("밥 먹언?", "밥 먹었니?"), ("혼저 옵서", "어서 오세요")], columns=cols)
+    test = pd.DataFrame(
+        [("밥먹언", "밥  먹었니? "), ("혼저 왕", "어서오세요!"), ("놀암수다", "놀고 있어요")],
+        columns=cols,
+    )
+    assert loose_overlap(train, test) == {
+        "whitespace": {"jeju": 0, "std": 1},
+        "punctuation_and_spaces": {"jeju": 1, "std": 2},
+    }
+
+
 def test_sentence_split_is_deterministic():
     df = prepare_frame(dup_frame())
     a = sentence_split(df).test["row_id"].tolist()
@@ -58,15 +71,18 @@ def test_duplicate_profile_and_markdown():
     assert d["conflicting_sentences"] == 1
     assert d["duplicate_rows"] == len(df) - 210
     tr, _, te = stratified_split_712(df)
+    s = sentence_split(df)
     md = render_markdown(
         {
             "source_file": "x.xlsx",
             "duplicates": d,
             "original_split_overlap": split_overlap(tr, te),
-            "sentence_split": split_summary(sentence_split(df)),
+            "sentence_split": split_summary(s),
+            "sentence_split_loose_overlap": loose_overlap(s.train, s.test),
         }
     )
     assert "문장 단위 분할" in md and "중립" in md
+    assert "| 공백만 정리 | 0 | 0 |" in md
     assert "문장 1" not in md  # 문장 원문은 보고서에 나오지 않는다
 
 

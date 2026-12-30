@@ -125,5 +125,15 @@
       "6": 436
     },
     "test_row_ids_sha256": "accff7cc5a56af54859efae21fd322292070ef2a17166ecb5ad74a88c98a0f92"
+  },
+  "sentence_split_loose_overlap": {
+    "whitespace": {
+      "jeju": 0,
+      "std": 18
+    },
+    "punctuation_and_spaces": {
+      "jeju": 12,
+      "std": 29
+    }
   }
 }
