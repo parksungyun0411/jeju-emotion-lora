@@ -9,7 +9,7 @@ README '성능 반복' 절의 실험 기록이다. 회차마다 세운 가설, �
 | 최종 구성 (R3, val로만 고름) | LLM 분류 헤드 5개의 로그 확률 단순 평균, 편향 없음: r1_k8_pair·r2_k8_pair·r2_k8_std(kanana-1.5-8b QLoRA)와 r2_k2_pair·r2_k2_std(kanana-1.5-2.1b LoRA), 각 0.2 (`final_recipe.json`) |
 | 최고 val macro-F1 | 단일 0.5690(r2_k8_pair) · 최종 구성 0.5762. **목표 0.84에 못 미침(차이 약 0.26)** |
 | 누적 GPU 시간 | 루프 합계 12.1 h: 10-24 주 4.2 h(smoke 0.2 + R1 4.0), 11-07 주 7.9 h(R2) |
-| 비공개 데이터셋 | `seongyunpark0411/jeju-perf-private` (2026-10-28 02:52 UTC 생성). 루프는 끝났지만 2026-12-29 현재 아직 남아 있고 지울 예정이다. data_perf.tgz sha256 d1e7c2a6…26e3: train.jsonl c1c70f47…, val.jsonl 2752cf8f…, test_nolabel.jsonl 9479ba68… (라벨 없음 확인) |
+| 비공개 데이터셋 | 비공개 Kaggle 데이터셋 하나 (2026-10-28 02:52 UTC 생성, 주소는 적지 않는다. 코드에는 환경변수 `KAGGLE_DATASET`으로 넘긴다). 루프는 끝났지만 2026-12-29 현재 아직 남아 있고 지울 예정이다. data_perf.tgz sha256 d1e7c2a6…26e3: train.jsonl c1c70f47…, val.jsonl 2752cf8f…, test_nolabel.jsonl 9479ba68… (라벨 없음 확인) |
 | 브랜치 | `perf-loop` (루프 중에는 main을 건드리지 않았고, 끝난 뒤 2026-12-29에 main에 병합) |
 | test 평가 | 1회 (2026-12-29, 끝). macro-F1 **0.5932** · 정확도 0.6291 (`reports/metrics/perf_best.json`). 더 채점하지 않는다 |
 

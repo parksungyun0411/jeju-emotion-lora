@@ -76,6 +76,7 @@ def test_dataset_test_file_has_no_labels(tmp_path, monkeypatch, items):
     for name in ("train", "val", "test"):
         write_jsonl(items, split / f"{name}.jsonl")
     monkeypatch.setattr(kernel, "SPLIT_DIR", split)
+    monkeypatch.setenv("KAGGLE_DATASET", "someone/private-data")
     manifest = kernel.build_dataset(tmp_path / "ds")
     assert set(manifest) == {"train.jsonl", "val.jsonl", "test_nolabel.jsonl", kernel.DATA_TGZ}
     with tarfile.open(tmp_path / "ds" / kernel.DATA_TGZ) as tf:
@@ -83,7 +84,28 @@ def test_dataset_test_file_has_no_labels(tmp_path, monkeypatch, items):
     test = read_jsonl(tmp_path / "x" / "test_nolabel.jsonl")
     assert len(test) == len(items) and all("label" not in r for r in test)
     meta = json.loads((tmp_path / "ds" / "dataset-metadata.json").read_text())
-    assert meta["id"] == "seongyunpark0411/jeju-perf-private"
+    assert (meta["id"], meta["title"]) == ("someone/private-data", "private-data")
+
+
+def test_kernel_metadata_uses_the_dataset_from_the_environment(tmp_path, monkeypatch):
+    spec = tmp_path / "spec.json"
+    spec.write_text(json.dumps({"slug": "perf-x", "hours": 1.0, "gpus": [[{"name": "a"}], []]}))
+    monkeypatch.setattr(kernel, "code_archive", lambda repo: ("sha", "code"))
+    monkeypatch.setenv("KAGGLE_DATASET", "someone/private-data")
+    kernel.build_kernel(spec, tmp_path / "k", tmp_path)
+    meta = json.loads((tmp_path / "k" / "kernel-metadata.json").read_text())
+    assert meta["id"] == "someone/perf-x"
+    assert meta["dataset_sources"] == ["someone/private-data"]
+
+
+@pytest.mark.parametrize("value", [None, "private-data", "someone/"])
+def test_kernel_stops_without_a_dataset_address(monkeypatch, value):
+    if value is None:
+        monkeypatch.delenv("KAGGLE_DATASET", raising=False)
+    else:
+        monkeypatch.setenv("KAGGLE_DATASET", value)
+    with pytest.raises(SystemExit, match="KAGGLE_DATASET"):
+        kernel.dataset_id()
 
 
 def test_class_weights():

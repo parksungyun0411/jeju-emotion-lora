@@ -1,5 +1,7 @@
 """성능 루프 Kaggle 커널·비공개 데이터셋 만들기.
 
+  # 비공개 데이터셋 주소. 저장소에 적지 않고 환경변수로 받는다
+  export KAGGLE_DATASET=<계정>/<데이터셋 이름>
   # 비공개 데이터셋 폴더: train·val은 그대로, test는 라벨을 뺀 사본만 넣는다
   python -m jeju_lora.perf.kernel dataset --out-dir ~/.../perf_kaggle/dataset
   # 커널 폴더: 커밋된 src를 git archive로 묶어 run.py 안에 넣는다(공개 저장소에 올리지 않고 실행)
@@ -17,6 +19,7 @@ import base64
 import hashlib
 import io
 import json
+import os
 import subprocess
 import tarfile
 from pathlib import Path
@@ -24,10 +27,16 @@ from pathlib import Path
 from jeju_lora.data import read_jsonl, write_jsonl
 from jeju_lora.perf.inputs import strip_labels
 
-KAGGLE_USER = "seongyunpark0411"
-DATASET_SLUG = "jeju-perf-private"
 SPLIT_DIR = Path("data/splits_sentence")
 DATA_TGZ = "data_perf.tgz"
+
+
+def dataset_id() -> str:
+    """KAGGLE_DATASET의 '계정/데이터셋 이름'."""
+    value = os.environ.get("KAGGLE_DATASET", "")
+    if len([part for part in value.split("/") if part]) != 2:
+        raise SystemExit("환경변수 KAGGLE_DATASET에 '계정/데이터셋 이름'을 넣어야 한다")
+    return value
 
 
 def sha256(path: Path) -> str:
@@ -39,6 +48,7 @@ def build_dataset(out_dir: Path, extra: list[Path] | None = None) -> dict:
 
     extra는 같이 넣을 비라벨 말뭉치(val·test와 중복 제거를 마친 것).
     """
+    dataset = dataset_id()
     out_dir.mkdir(parents=True, exist_ok=True)
     stage = out_dir / "_stage"
     stage.mkdir(exist_ok=True)
@@ -52,8 +62,8 @@ def build_dataset(out_dir: Path, extra: list[Path] | None = None) -> dict:
         for f in sorted(stage.iterdir()):
             tf.add(f, arcname=f.name)
     meta = {
-        "title": DATASET_SLUG,
-        "id": f"{KAGGLE_USER}/{DATASET_SLUG}",
+        "title": dataset.split("/")[1],
+        "id": dataset,
         "licenses": [{"name": "other"}],
     }
     (out_dir / "dataset-metadata.json").write_text(json.dumps(meta, indent=2) + "\n")
@@ -97,6 +107,7 @@ RUN_TEMPLATE = Path(__file__).with_name("kernel_run.py")
 
 
 def build_kernel(spec_path: Path, out_dir: Path, repo: Path) -> dict:
+    dataset = dataset_id()
     spec = json.loads(spec_path.read_text())
     sha, code = code_archive(repo)
     names = [j["name"] for q in spec["gpus"] for j in q]
@@ -114,7 +125,7 @@ def build_kernel(spec_path: Path, out_dir: Path, repo: Path) -> dict:
         run = run.replace(old, new)
     (out_dir / "run.py").write_text(run)
     meta = {
-        "id": f"{KAGGLE_USER}/{spec['slug']}",
+        "id": f"{dataset.split('/')[0]}/{spec['slug']}",
         "title": spec["slug"],
         "code_file": "run.py",
         "language": "python",
@@ -122,7 +133,7 @@ def build_kernel(spec_path: Path, out_dir: Path, repo: Path) -> dict:
         "is_private": True,
         "enable_gpu": True,
         "enable_internet": True,
-        "dataset_sources": [f"{KAGGLE_USER}/{DATASET_SLUG}"],
+        "dataset_sources": [dataset],
         "competition_sources": [],
         "kernel_sources": spec.get("kernel_sources", []),
         "model_sources": [],
